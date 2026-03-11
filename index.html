@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BoxOffice.finance — Hollywood ROI Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#060910; --surface:#0d1117; --card:#111827;
+    --green:#00ff88; --red:#ff4d6d; --gold:#ffd700; --blue:#3b82f6;
+    --text:#e8eaed; --muted:#6b7280; --border:#1f2937;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'Manrope',sans-serif;min-height:100vh;}
+
+  /* Scanline effect */
+  body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;
+    background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px);}
+
+  header{
+    border-bottom:1px solid var(--border);padding:0 32px;height:60px;
+    display:flex;align-items:center;justify-content:space-between;
+    background:rgba(6,9,16,0.95);backdrop-filter:blur(12px);position:sticky;top:0;z-index:100;
+  }
+  .logo{font-family:'IBM Plex Mono',monospace;font-size:16px;color:var(--green);font-weight:600;}
+  .logo span{color:var(--muted);}
+  .ticker-wrap{flex:1;margin:0 40px;overflow:hidden;}
+  .ticker{display:flex;gap:32px;animation:ticker 30s linear infinite;white-space:nowrap;}
+  @keyframes ticker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  .tick-item{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);}
+  .tick-up{color:var(--green);}
+  .tick-down{color:var(--red);}
+  .live-dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:blink 1s infinite;display:inline-block;margin-right:6px;}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+  .live-label{font-size:11px;color:var(--green);font-family:'IBM Plex Mono',monospace;}
+
+  main{max-width:1300px;margin:0 auto;padding:32px 24px;}
+
+  /* KPI Row */
+  .kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:32px;}
+  .kpi{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;position:relative;overflow:hidden;}
+  .kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+  .kpi.green::before{background:var(--green);}
+  .kpi.red::before{background:var(--red);}
+  .kpi.gold::before{background:var(--gold);}
+  .kpi.blue::before{background:var(--blue);}
+  .kpi-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;font-family:'IBM Plex Mono',monospace;margin-bottom:8px;}
+  .kpi-value{font-size:28px;font-weight:800;margin-bottom:4px;}
+  .kpi-sub{font-size:12px;color:var(--muted);}
+  .kpi-delta{font-family:'IBM Plex Mono',monospace;font-size:12px;margin-top:6px;}
+  .up{color:var(--green);}
+  .dn{color:var(--red);}
+
+  /* Main grid */
+  .grid-two{display:grid;grid-template-columns:1fr 400px;gap:24px;margin-bottom:24px;}
+
+  /* Chart */
+  .panel{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:24px;}
+  .panel-title{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:2px;font-family:'IBM Plex Mono',monospace;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;}
+  .panel-title span{color:var(--text);font-size:14px;font-weight:600;font-family:'Manrope',sans-serif;letter-spacing:0;}
+
+  svg.chart{width:100%;overflow:visible;}
+  .chart-grid line{stroke:var(--border);stroke-width:1;}
+  .chart-label{font-family:'IBM Plex Mono',monospace;font-size:10px;fill:var(--muted);}
+  .chart-bar-budget{fill:var(--blue);opacity:0.6;}
+  .chart-bar-gross{fill:var(--green);}
+  .chart-bar-gross.loss{fill:var(--red);}
+  .chart-tooltip{display:none;position:fixed;background:var(--card);border:1px solid var(--border);padding:12px 16px;border-radius:8px;font-size:12px;pointer-events:none;z-index:200;}
+
+  /* Table */
+  .data-table{width:100%;border-collapse:collapse;}
+  .data-table th{text-align:left;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;font-family:'IBM Plex Mono',monospace;padding:0 12px 12px;border-bottom:1px solid var(--border);}
+  .data-table td{padding:12px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle;}
+  .data-table tr:last-child td{border-bottom:none;}
+  .data-table tr:hover td{background:rgba(255,255,255,0.02);}
+  .movie-cell{display:flex;align-items:center;gap:10px;}
+  .movie-icon{font-size:20px;width:32px;text-align:center;}
+  .roi-badge{padding:3px 8px;border-radius:4px;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;}
+  .roi-pos{background:rgba(0,255,136,0.1);color:var(--green);}
+  .roi-neg{background:rgba(255,77,109,0.1);color:var(--red);}
+  .bar-cell{width:80px;}
+  .mini-bar{height:6px;border-radius:3px;background:var(--border);}
+  .mini-fill{height:100%;border-radius:3px;}
+
+  /* Studio pie */
+  .pie-wrap{display:flex;align-items:center;gap:24px;flex-wrap:wrap;}
+  .pie-legend{flex:1;display:flex;flex-direction:column;gap:8px;min-width:140px;}
+  .legend-item{display:flex;align-items:center;gap:8px;font-size:12px;}
+  .legend-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+  .legend-name{flex:1;}
+  .legend-val{font-family:'IBM Plex Mono',monospace;color:var(--muted);}
+
+  /* Add Movie */
+  .add-section{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:24px;margin-bottom:24px;}
+  .add-row{display:grid;grid-template-columns:1fr 140px 140px 140px auto;gap:12px;align-items:end;}
+  .field label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:6px;font-family:'IBM Plex Mono',monospace;}
+  .field input,.field select{
+    width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);
+    padding:9px 12px;border-radius:8px;font-size:13px;font-family:'Manrope',sans-serif;outline:none;
+  }
+  .field input:focus,.field select:focus{border-color:var(--green);}
+  .field select option{background:var(--bg);}
+  .btn-add{
+    background:var(--green);color:#000;border:none;padding:9px 20px;border-radius:8px;
+    font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;cursor:pointer;
+    transition:all 0.2s;white-space:nowrap;height:38px;
+  }
+  .btn-add:hover{background:#00ffaa;box-shadow:0 0 20px rgba(0,255,136,0.3);}
+</style>
+</head>
+<body>
+<div class="chart-tooltip" id="tooltip"></div>
+<header>
+  <div class="logo">BOX<span>OFFICE</span>.finance</div>
+  <div class="ticker-wrap">
+    <div class="ticker" id="ticker"></div>
+  </div>
+  <div><span class="live-dot"></span><span class="live-label">LIVE DATA</span></div>
+</header>
+<main>
+  <div class="kpi-row">
+    <div class="kpi green">
+      <div class="kpi-label">Total Box Office</div>
+      <div class="kpi-value up" id="kpi-gross">$0B</div>
+      <div class="kpi-sub">Worldwide gross</div>
+      <div class="kpi-delta up" id="kpi-gross-delta">▲ Loading...</div>
+    </div>
+    <div class="kpi blue">
+      <div class="kpi-label">Total Budget</div>
+      <div class="kpi-value" id="kpi-budget" style="color:var(--blue)">$0B</div>
+      <div class="kpi-sub">Combined production cost</div>
+    </div>
+    <div class="kpi gold">
+      <div class="kpi-label">Avg ROI</div>
+      <div class="kpi-value" id="kpi-roi" style="color:var(--gold)">0%</div>
+      <div class="kpi-sub">Return on investment</div>
+    </div>
+    <div class="kpi red">
+      <div class="kpi-label">Flops</div>
+      <div class="kpi-value dn" id="kpi-flops">0</div>
+      <div class="kpi-sub">Films under budget</div>
+    </div>
+  </div>
+
+  <div class="add-section">
+    <div class="panel-title">Add Film to Dataset <span></span></div>
+    <div class="add-row">
+      <div class="field"><label>Film Title</label><input type="text" id="inp-title" placeholder="e.g. Avatar 3"></div>
+      <div class="field"><label>Budget ($M)</label><input type="number" id="inp-budget" placeholder="200"></div>
+      <div class="field"><label>Gross ($M)</label><input type="number" id="inp-gross" placeholder="800"></div>
+      <div class="field"><label>Studio</label>
+        <select id="inp-studio">
+          <option>Disney</option><option>WB</option><option>Universal</option>
+          <option>Sony</option><option>Paramount</option><option>Netflix</option><option>A24</option>
+        </select>
+      </div>
+      <button class="btn-add" onclick="addFilm()">+ ADD FILM</button>
+    </div>
+  </div>
+
+  <div class="grid-two">
+    <div class="panel">
+      <div class="panel-title">Budget vs. Gross <span>All Films</span></div>
+      <svg class="chart" id="bar-chart" height="220"></svg>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Studio Market Share <span>by gross</span></div>
+      <div class="pie-wrap">
+        <svg id="pie-svg" width="160" height="160" viewBox="0 0 160 160"></svg>
+        <div class="pie-legend" id="pie-legend"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Film Ledger <span>ROI Rankings</span></div>
+    <table class="data-table">
+      <thead><tr>
+        <th>Film</th><th>Studio</th><th>Budget</th><th>Gross</th><th>ROI</th><th>Profit</th><th>Performance</th>
+      </tr></thead>
+      <tbody id="film-table"></tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+let films = [
+  { id:1, title:'Avengers: Endgame', emoji:'🦸', studio:'Disney', budget:356, gross:2799 },
+  { id:2, title:'Top Gun: Maverick', emoji:'✈️', studio:'Paramount', budget:170, gross:1493 },
+  { id:3, title:'Oppenheimer', emoji:'💣', studio:'Universal', budget:100, gross:952 },
+  { id:4, title:'Barbie', emoji:'👛', studio:'WB', budget:145, gross:1440 },
+  { id:5, title:'Spider-Man: NWH', emoji:'🕷️', studio:'Sony', budget:200, gross:1904 },
+  { id:6, title:'The Marvels', emoji:'⭐', studio:'Disney', budget:220, gross:206 },
+  { id:7, title:'Indiana Jones 5', emoji:'🎩', studio:'Disney', budget:295, gross:384 },
+  { id:8, title:'Dune: Part Two', emoji:'🏜️', studio:'WB', budget:190, gross:711 },
+  { id:9, title:'Inside Out 2', emoji:'😀', studio:'Disney', budget:200, gross:1698 },
+  { id:10, title:'Saltburn', emoji:'🏰', studio:'A24', budget:6, gross:42 },
+];
+
+const STUDIO_COLORS = { Disney:'#3b82f6', WB:'#f59e0b', Universal:'#8b5cf6', Sony:'#ec4899', Paramount:'#14b8a6', Netflix:'#ef4444', A24:'#10b981' };
+
+function addFilm() {
+  const title = document.getElementById('inp-title').value.trim();
+  const budget = parseFloat(document.getElementById('inp-budget').value);
+  const gross = parseFloat(document.getElementById('inp-gross').value);
+  const studio = document.getElementById('inp-studio').value;
+  if (!title || !budget || !gross) return;
+  const emojis = ['🎬','🎭','🎞️','🌟','🎪','🎯'];
+  films.unshift({ id: Date.now(), title, emoji: emojis[Math.floor(Math.random()*emojis.length)], studio, budget, gross });
+  document.getElementById('inp-title').value = '';
+  document.getElementById('inp-budget').value = '';
+  document.getElementById('inp-gross').value = '';
+  render();
+}
+
+function formatM(val) {
+  if (val >= 1000) return '$' + (val/1000).toFixed(1) + 'B';
+  return '$' + val.toFixed(0) + 'M';
+}
+
+function render() {
+  const totalGross = films.reduce((s,f)=>s+f.gross,0);
+  const totalBudget = films.reduce((s,f)=>s+f.budget,0);
+  const avgROI = ((totalGross - totalBudget) / totalBudget * 100);
+  const flops = films.filter(f=>f.gross < f.budget).length;
+
+  document.getElementById('kpi-gross').textContent = formatM(totalGross);
+  document.getElementById('kpi-budget').textContent = formatM(totalBudget);
+  document.getElementById('kpi-roi').textContent = avgROI.toFixed(0) + '%';
+  document.getElementById('kpi-flops').textContent = flops;
+  document.getElementById('kpi-gross-delta').textContent = `▲ ${films.length} films tracked`;
+
+  // Ticker
+  const tickerItems = films.flatMap(f => {
+    const roi = ((f.gross-f.budget)/f.budget*100);
+    const cls = roi >= 0 ? 'tick-up' : 'tick-down';
+    const sym = roi >= 0 ? '▲' : '▼';
+    return [`<span class="tick-item">${f.emoji} ${f.title.split(':')[0].substring(0,15)} <span class="${cls}">${sym} ${Math.abs(roi).toFixed(0)}% ROI</span></span>`];
+  });
+  const doubled = [...tickerItems, ...tickerItems].join('');
+  document.getElementById('ticker').innerHTML = doubled;
+
+  // Bar Chart
+  const sorted = [...films].sort((a,b)=>b.gross-a.gross).slice(0,8);
+  const svg = document.getElementById('bar-chart');
+  const W = svg.parentElement.offsetWidth - 48 || 500;
+  const H = 220;
+  const maxVal = Math.max(...sorted.flatMap(f=>[f.budget, f.gross]));
+  const barW = Math.floor((W - 60) / sorted.length / 2 - 4);
+  const xOff = 50;
+
+  let svgContent = `<line x1="${xOff}" y1="0" x2="${xOff}" y2="${H-30}" stroke="#1f2937"/>`;
+  // Y axis labels
+  for (let i=0;i<=4;i++) {
+    const y = (H-30) - i*(H-30)/4;
+    const val = maxVal * i/4;
+    svgContent += `<line x1="${xOff}" y1="${y}" x2="${W}" y2="${y}" stroke="#1f2937" stroke-dasharray="3,4"/>`;
+    svgContent += `<text x="${xOff-4}" y="${y+4}" class="chart-label" text-anchor="end">${formatM(val)}</text>`;
+  }
+
+  sorted.forEach((f, i) => {
+    const slotW = (W - xOff) / sorted.length;
+    const x = xOff + i * slotW + slotW * 0.1;
+    const bH_budget = ((H-30) * f.budget / maxVal);
+    const bH_gross = ((H-30) * f.gross / maxVal);
+    const isLoss = f.gross < f.budget;
+    svgContent += `<rect class="chart-bar-budget" x="${x}" y="${H-30-bH_budget}" width="${barW}" height="${bH_budget}" rx="3"
+      onmouseenter="showTip(event,'${f.title}','Budget: ${formatM(f.budget)}')" onmouseleave="hideTip()"/>`;
+    svgContent += `<rect class="chart-bar-gross ${isLoss?'loss':''}" x="${x+barW+3}" y="${H-30-bH_gross}" width="${barW}" height="${bH_gross}" rx="3"
+      onmouseenter="showTip(event,'${f.title}','Gross: ${formatM(f.gross)} | ROI: ${((f.gross-f.budget)/f.budget*100).toFixed(0)}%')" onmouseleave="hideTip()"/>`;
+    const label = f.title.split(':')[0].substring(0,8);
+    svgContent += `<text x="${x+barW}" y="${H-10}" class="chart-label" text-anchor="middle">${label}</text>`;
+  });
+  // Legend
+  svgContent += `<rect x="${xOff+10}" y="${H-28}" width="10" height="10" fill="${'#3b82f6'}" opacity="0.6" rx="2"/>`;
+  svgContent += `<text x="${xOff+25}" y="${H-20}" class="chart-label">Budget</text>`;
+  svgContent += `<rect x="${xOff+80}" y="${H-28}" width="10" height="10" fill="${'#00ff88'}" rx="2"/>`;
+  svgContent += `<text x="${xOff+95}" y="${H-20}" class="chart-label">Gross</text>`;
+
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = svgContent;
+
+  // Pie chart
+  const studioTotals = {};
+  films.forEach(f => { studioTotals[f.studio] = (studioTotals[f.studio]||0) + f.gross; });
+  const studios = Object.entries(studioTotals).sort((a,b)=>b[1]-a[1]);
+  let angle = -Math.PI/2;
+  const cx=80, cy=80, r=70, ir=35;
+  let piePaths = '';
+  studios.forEach(([name, val]) => {
+    const slice = (val/totalGross) * 2 * Math.PI;
+    const x1=cx+r*Math.cos(angle), y1=cy+r*Math.sin(angle);
+    const x2=cx+r*Math.cos(angle+slice), y2=cy+r*Math.sin(angle+slice);
+    const ix1=cx+ir*Math.cos(angle), iy1=cy+ir*Math.sin(angle);
+    const ix2=cx+ir*Math.cos(angle+slice), iy2=cy+ir*Math.sin(angle+slice);
+    const lg = slice > Math.PI ? 1 : 0;
+    const color = STUDIO_COLORS[name] || '#888';
+    piePaths += `<path d="M${ix1},${iy1} L${x1},${y1} A${r},${r} 0 ${lg},1 ${x2},${y2} L${ix2},${iy2} A${ir},${ir} 0 ${lg},0 ${ix1},${iy1}" fill="${color}" stroke="var(--bg)" stroke-width="2"/>`;
+    angle += slice;
+  });
+  document.getElementById('pie-svg').innerHTML = piePaths;
+  document.getElementById('pie-legend').innerHTML = studios.map(([name, val]) => `
+    <div class="legend-item">
+      <div class="legend-dot" style="background:${STUDIO_COLORS[name]||'#888'}"></div>
+      <span class="legend-name">${name}</span>
+      <span class="legend-val">${formatM(val)}</span>
+    </div>`).join('');
+
+  // Table
+  const sorted2 = [...films].sort((a,b)=>((b.gross-b.budget)/b.budget) - ((a.gross-a.budget)/a.budget));
+  const maxGross = Math.max(...films.map(f=>f.gross));
+  document.getElementById('film-table').innerHTML = sorted2.map(f => {
+    const roi = ((f.gross-f.budget)/f.budget*100);
+    const profit = f.gross - f.budget;
+    const pct = (f.gross/maxGross*100);
+    const isPos = profit >= 0;
+    return `<tr>
+      <td><div class="movie-cell"><span class="movie-icon">${f.emoji}</span><div>${f.title}</div></div></td>
+      <td><span style="color:${STUDIO_COLORS[f.studio]||'#888'};font-size:12px">${f.studio}</span></td>
+      <td style="font-family:'IBM Plex Mono',monospace">${formatM(f.budget)}</td>
+      <td style="font-family:'IBM Plex Mono',monospace">${formatM(f.gross)}</td>
+      <td><span class="roi-badge ${roi>=0?'roi-pos':'roi-neg'}">${roi>=0?'+':''}${roi.toFixed(0)}%</span></td>
+      <td style="font-family:'IBM Plex Mono',monospace;color:${isPos?'var(--green)':'var(--red)'}">
+        ${isPos?'+':''}${formatM(profit)}</td>
+      <td class="bar-cell">
+        <div class="mini-bar"><div class="mini-fill" style="width:${pct}%;background:${isPos?'var(--green)':'var(--red)'}"></div></div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function showTip(e, title, val) {
+  const t = document.getElementById('tooltip');
+  t.style.display = 'block';
+  t.style.left = (e.clientX+12)+'px';
+  t.style.top = (e.clientY-10)+'px';
+  t.innerHTML = `<strong>${title}</strong><br>${val}`;
+}
+function hideTip() { document.getElementById('tooltip').style.display='none'; }
+
+render();
+window.addEventListener('resize', render);
+</script>
+</body>
+</html>

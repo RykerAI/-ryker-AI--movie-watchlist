@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Moodwave — Music Mood Player</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f0e8;
+    --surface: #ede8dc;
+    --dark: #1a1612;
+    --text: #1a1612;
+    --muted: #8a8070;
+    --border: #d4cfc4;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background: var(--bg); color: var(--text); font-family: 'Syne', sans-serif; min-height:100vh; overflow-x:hidden; }
+
+  /* Animated background orbs */
+  .orbs { position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:0; }
+  .orb {
+    position:absolute; border-radius:50%; filter:blur(80px); opacity:0.4;
+    animation: drift 8s ease-in-out infinite alternate;
+  }
+  .orb1 { width:500px; height:500px; top:-100px; left:-100px; animation-delay:0s; }
+  .orb2 { width:400px; height:400px; bottom:-50px; right:-50px; animation-delay:-3s; }
+  .orb3 { width:300px; height:300px; top:40%; left:50%; animation-delay:-6s; }
+  @keyframes drift { 0%{transform:translate(0,0) scale(1)} 100%{transform:translate(40px,-30px) scale(1.1)} }
+
+  main { position:relative; z-index:1; max-width:900px; margin:0 auto; padding:40px 24px; }
+
+  h1 {
+    font-size:clamp(48px, 8vw, 80px); font-weight:800; line-height:0.9;
+    letter-spacing:-3px; margin-bottom:8px;
+  }
+  .subtitle { font-family:'Space Mono', monospace; font-size:12px; color:var(--muted); letter-spacing:2px; margin-bottom:48px; }
+
+  /* Mood Selector */
+  .mood-grid { display:grid; grid-template-columns:repeat(5, 1fr); gap:12px; margin-bottom:48px; }
+  .mood-btn {
+    padding:16px 8px; border-radius:16px; border:2px solid transparent;
+    cursor:pointer; text-align:center; transition:all 0.25s cubic-bezier(.34,1.56,.64,1);
+    background: var(--surface); font-family:'Syne', sans-serif;
+  }
+  .mood-btn:hover { transform:translateY(-4px) scale(1.04); }
+  .mood-btn.active { border-color: var(--dark); transform:translateY(-6px) scale(1.06); }
+  .mood-emoji { font-size:32px; display:block; margin-bottom:6px; }
+  .mood-name { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:1px; }
+  .mood-desc { font-size:10px; color:var(--muted); margin-top:2px; font-family:'Space Mono', monospace; }
+
+  /* Player */
+  .player {
+    background: var(--dark); color: #f5f0e8; border-radius:24px; padding:32px;
+    margin-bottom:32px; position:relative; overflow:hidden;
+    transition: background 0.6s ease;
+  }
+  .player-art {
+    width:80px; height:80px; border-radius:12px; display:flex; align-items:center; justify-content:center;
+    font-size:40px; margin-bottom:20px; transition:background 0.4s;
+    animation: spin 20s linear infinite paused;
+  }
+  .player-art.playing { animation-play-state:running; border-radius:50%; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .track-title { font-size:24px; font-weight:800; margin-bottom:4px; }
+  .track-artist { font-family:'Space Mono', monospace; font-size:12px; opacity:0.5; margin-bottom:24px; }
+
+  /* Progress */
+  .progress-wrap { margin-bottom:16px; cursor:pointer; }
+  .progress-track { height:4px; background:rgba(255,255,255,0.15); border-radius:2px; position:relative; }
+  .progress-fill { height:100%; border-radius:2px; background:#f5f0e8; transition:width 0.5s linear; width:0%; }
+  .progress-dot {
+    width:12px; height:12px; border-radius:50%; background:#f5f0e8;
+    position:absolute; top:-4px; transition:left 0.5s linear; left:0%;
+    transform:translateX(-50%);
+  }
+  .time-row { display:flex; justify-content:space-between; font-family:'Space Mono', monospace; font-size:11px; opacity:0.4; margin-top:6px; }
+
+  /* Controls */
+  .controls { display:flex; align-items:center; gap:16px; }
+  .ctrl-btn {
+    background:rgba(255,255,255,0.1); border:none; color:#f5f0e8; width:44px; height:44px;
+    border-radius:50%; cursor:pointer; font-size:18px; transition:all 0.2s; display:flex; align-items:center; justify-content:center;
+  }
+  .ctrl-btn:hover { background:rgba(255,255,255,0.2); transform:scale(1.1); }
+  .play-btn { width:56px; height:56px; font-size:22px; background:#f5f0e8; color:var(--dark); }
+  .play-btn:hover { background:#fff; }
+  .volume-wrap { margin-left:auto; display:flex; align-items:center; gap:10px; font-size:14px; }
+  .volume-slider { -webkit-appearance:none; appearance:none; width:80px; height:4px; border-radius:2px; background:rgba(255,255,255,0.2); outline:none; cursor:pointer; }
+  .volume-slider::-webkit-slider-thumb { -webkit-appearance:none; width:12px; height:12px; border-radius:50%; background:#f5f0e8; }
+
+  /* Playlist */
+  .playlist-title { font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:2px; color:var(--muted); margin-bottom:16px; font-family:'Space Mono', monospace; }
+  .track-list { display:flex; flex-direction:column; gap:8px; }
+  .track-item {
+    display:flex; align-items:center; gap:16px; padding:14px 16px;
+    background:var(--surface); border-radius:12px; cursor:pointer;
+    transition:all 0.2s; border:2px solid transparent;
+  }
+  .track-item:hover { background:var(--border); }
+  .track-item.active { border-color:var(--dark); }
+  .track-num { font-family:'Space Mono', monospace; font-size:12px; color:var(--muted); width:20px; }
+  .track-item-art { font-size:24px; width:36px; height:36px; display:flex; align-items:center; justify-content:center; border-radius:8px; }
+  .track-item-info { flex:1; }
+  .track-item-title { font-weight:700; font-size:14px; margin-bottom:2px; }
+  .track-item-artist { font-size:12px; color:var(--muted); font-family:'Space Mono', monospace; }
+  .track-item-dur { font-family:'Space Mono', monospace; font-size:12px; color:var(--muted); }
+
+  /* Waveform viz */
+  .waveform { display:flex; align-items:center; gap:3px; height:32px; margin:0 16px; }
+  .wave-bar {
+    width:3px; border-radius:2px; background:rgba(245,240,232,0.3);
+    animation: wave 0.8s ease-in-out infinite alternate;
+  }
+  .wave-bar.active { background:rgba(245,240,232,0.8); }
+  @keyframes wave { 0%{transform:scaleY(0.3)} 100%{transform:scaleY(1)} }
+</style>
+</head>
+<body>
+<div class="orbs">
+  <div class="orb orb1" id="orb1"></div>
+  <div class="orb orb2" id="orb2"></div>
+  <div class="orb orb3" id="orb3"></div>
+</div>
+<main>
+  <h1>MOOD<br>WAVE</h1>
+  <p class="subtitle">// SELECT YOUR VIBE — MUSIC FOLLOWS</p>
+
+  <div class="mood-grid" id="mood-grid"></div>
+
+  <div class="player" id="player">
+    <div style="display:flex; align-items:flex-start; gap:20px; flex-wrap:wrap">
+      <div style="flex:1; min-width:200px">
+        <div class="player-art" id="player-art">🎵</div>
+        <div class="track-title" id="track-title">Select a mood</div>
+        <div class="track-artist" id="track-artist">to start playing</div>
+        <div class="progress-wrap" onclick="seekTrack(event)">
+          <div class="progress-track">
+            <div class="progress-fill" id="progress-fill"></div>
+            <div class="progress-dot" id="progress-dot"></div>
+          </div>
+          <div class="time-row">
+            <span id="time-current">0:00</span>
+            <span id="time-total">0:00</span>
+          </div>
+        </div>
+        <div class="controls">
+          <button class="ctrl-btn" onclick="prevTrack()">⏮</button>
+          <button class="ctrl-btn play-btn" id="play-btn" onclick="togglePlay()">▶</button>
+          <button class="ctrl-btn" onclick="nextTrack()">⏭</button>
+          <div class="waveform" id="waveform"></div>
+          <div class="volume-wrap">
+            🔊 <input type="range" class="volume-slider" id="volume" min="0" max="100" value="70" oninput="setVolume(this.value)">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="playlist-title">— Current Playlist —</div>
+  <div class="track-list" id="track-list"></div>
+</main>
+
+<script>
+const MOODS = [
+  { name:'Energized', emoji:'⚡', desc:'Pump it up', color:'#ff4757', bg:'#fff0f0',
+    tracks:[
+      { title:'Electric Rush', artist:'Volt Division', dur:'3:42', art:'🎸' },
+      { title:'Overdrive', artist:'Neon Surge', dur:'4:11', art:'🔥' },
+      { title:'Maximum Power', artist:'AudioBlast', dur:'3:28', art:'💥' },
+      { title:'Fast Lane', artist:'Circuit Breaker', dur:'3:55', art:'⚡' },
+    ]},
+  { name:'Chill', emoji:'🌊', desc:'Laid back', color:'#2980b9', bg:'#f0f8ff',
+    tracks:[
+      { title:'Ocean Drive', artist:'Lo-Fi Waves', dur:'4:22', art:'🌊' },
+      { title:'Sunday Afternoon', artist:'Hazy Skies', dur:'3:58', art:'☀️' },
+      { title:'Drift', artist:'Calm Waters', dur:'5:01', art:'🌤️' },
+      { title:'Float', artist:'Mellow Coast', dur:'4:33', art:'🐚' },
+    ]},
+  { name:'Focus', emoji:'🧠', desc:'Deep work', color:'#8e44ad', bg:'#f8f0ff',
+    tracks:[
+      { title:'Alpha State', artist:'NeuroBeats', dur:'6:12', art:'🧠' },
+      { title:'Flow Zone', artist:'Mindstream', dur:'5:44', art:'🔮' },
+      { title:'Deep Dive', artist:'Theta Works', dur:'7:01', art:'💡' },
+      { title:'Clarity', artist:'Focus Lab', dur:'5:20', art:'🎯' },
+    ]},
+  { name:'Happy', emoji:'✨', desc:'Feel good', color:'#f39c12', bg:'#fffbf0',
+    tracks:[
+      { title:'Golden Hour', artist:'Sunbeam Club', dur:'3:15', art:'✨' },
+      { title:'Disco Feels', artist:'Boogie Nights', dur:'4:02', art:'🕺' },
+      { title:'Summerjam', artist:'Bright Side', dur:'3:40', art:'🌈' },
+      { title:'Shine', artist:'Happy Vibes', dur:'3:29', art:'😊' },
+    ]},
+  { name:'Melancholy', emoji:'🌧️', desc:'Feel it all', color:'#636e72', bg:'#f0f0f0',
+    tracks:[
+      { title:'Empty Rooms', artist:'Hollow Sound', dur:'5:30', art:'🌧️' },
+      { title:'November', artist:'Grey Days', dur:'4:51', art:'🍂' },
+      { title:'Absence', artist:'Quiet Storm', dur:'6:02', art:'🕯️' },
+      { title:'Far Away', artist:'Distant Hum', dur:'4:44', art:'🌫️' },
+    ]},
+];
+
+let currentMoodIdx = 1;
+let currentTrackIdx = 0;
+let isPlaying = false;
+let progress = 0;
+let timer = null;
+let totalSeconds = 0;
+let currentSeconds = 0;
+
+function parseDuration(dur) {
+  const [m, s] = dur.split(':').map(Number);
+  return m * 60 + s;
+}
+function formatTime(s) {
+  return `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+}
+
+function renderMoods() {
+  document.getElementById('mood-grid').innerHTML = MOODS.map((m, i) => `
+    <button class="mood-btn ${i===currentMoodIdx?'active':''}" onclick="selectMood(${i})"
+      style="${i===currentMoodIdx?'background:'+m.color+';color:#fff':''}">
+      <span class="mood-emoji">${m.emoji}</span>
+      <div class="mood-name">${m.name}</div>
+      <div class="mood-desc">${m.desc}</div>
+    </button>`).join('');
+}
+
+function selectMood(idx) {
+  currentMoodIdx = idx;
+  currentTrackIdx = 0;
+  currentSeconds = 0;
+  isPlaying = false;
+  clearInterval(timer);
+  renderMoods();
+  applyMoodTheme();
+  renderPlayer();
+  renderPlaylist();
+}
+
+function applyMoodTheme() {
+  const m = MOODS[currentMoodIdx];
+  document.getElementById('orb1').style.background = m.color;
+  document.getElementById('orb2').style.background = m.color + '88';
+  document.getElementById('orb3').style.background = m.color + '66';
+  document.getElementById('player').style.background = m.color;
+}
+
+function renderPlayer() {
+  const mood = MOODS[currentMoodIdx];
+  const track = mood.tracks[currentTrackIdx];
+  totalSeconds = parseDuration(track.dur);
+  document.getElementById('track-title').textContent = track.title;
+  document.getElementById('track-artist').textContent = track.artist;
+  document.getElementById('player-art').textContent = track.art;
+  document.getElementById('time-total').textContent = track.dur;
+  document.getElementById('time-current').textContent = formatTime(currentSeconds);
+  updateProgress();
+}
+
+function updateProgress() {
+  const pct = totalSeconds ? (currentSeconds / totalSeconds * 100) : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-dot').style.left = pct + '%';
+  document.getElementById('time-current').textContent = formatTime(currentSeconds);
+}
+
+function togglePlay() {
+  isPlaying = !isPlaying;
+  document.getElementById('play-btn').textContent = isPlaying ? '⏸' : '▶';
+  const art = document.getElementById('player-art');
+  art.classList.toggle('playing', isPlaying);
+
+  // Waveform
+  const wf = document.getElementById('waveform');
+  if (isPlaying) {
+    wf.innerHTML = Array.from({length:12}, (_,i) =>
+      `<div class="wave-bar active" style="height:${8+Math.random()*20}px;animation-delay:${i*0.07}s;animation-duration:${0.5+Math.random()*0.5}s"></div>`).join('');
+    clearInterval(timer);
+    timer = setInterval(() => {
+      currentSeconds = Math.min(currentSeconds + 1, totalSeconds);
+      updateProgress();
+      if (currentSeconds >= totalSeconds) nextTrack();
+    }, 1000);
+  } else {
+    wf.innerHTML = Array.from({length:12}, (_,i) =>
+      `<div class="wave-bar" style="height:8px"></div>`).join('');
+    clearInterval(timer);
+  }
+}
+
+function prevTrack() {
+  const mood = MOODS[currentMoodIdx];
+  currentTrackIdx = (currentTrackIdx - 1 + mood.tracks.length) % mood.tracks.length;
+  currentSeconds = 0;
+  const wasPlaying = isPlaying;
+  isPlaying = false; clearInterval(timer);
+  renderPlayer(); renderPlaylist();
+  if (wasPlaying) togglePlay();
+}
+
+function nextTrack() {
+  const mood = MOODS[currentMoodIdx];
+  currentTrackIdx = (currentTrackIdx + 1) % mood.tracks.length;
+  currentSeconds = 0;
+  const wasPlaying = isPlaying;
+  isPlaying = false; clearInterval(timer);
+  renderPlayer(); renderPlaylist();
+  if (wasPlaying) togglePlay();
+}
+
+function seekTrack(e) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  const pct = (e.clientX - rect.left) / rect.width;
+  currentSeconds = Math.floor(pct * totalSeconds);
+  updateProgress();
+}
+
+function setVolume(v) { /* visual only */ }
+
+function renderPlaylist() {
+  const mood = MOODS[currentMoodIdx];
+  document.getElementById('track-list').innerHTML = mood.tracks.map((t, i) => `
+    <div class="track-item ${i===currentTrackIdx?'active':''}" onclick="selectTrack(${i})">
+      <span class="track-num">${i+1}</span>
+      <div class="track-item-art" style="background:${mood.color}22">${t.art}</div>
+      <div class="track-item-info">
+        <div class="track-item-title">${t.title}</div>
+        <div class="track-item-artist">${t.artist}</div>
+      </div>
+      <span class="track-item-dur">${t.dur}</span>
+    </div>`).join('');
+}
+
+function selectTrack(idx) {
+  currentTrackIdx = idx;
+  currentSeconds = 0;
+  const wasPlaying = isPlaying;
+  isPlaying = false; clearInterval(timer);
+  renderPlayer(); renderPlaylist();
+  if (wasPlaying) togglePlay();
+}
+
+// Init
+applyMoodTheme();
+renderMoods();
+renderPlayer();
+renderPlaylist();
+document.getElementById('waveform').innerHTML = Array.from({length:12}, (_,i) =>
+  `<div class="wave-bar" style="height:8px"></div>`).join('');
+</script>
+</body>
+</html>

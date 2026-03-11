@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StageStock — Concert Portfolio Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#fafaf8;--surface:#f0ede5;--dark:#1c1c1e;--text:#1c1c1e;--muted:#8e8e93;
+    --border:#e5e5ea;--purple:#7c3aed;--pink:#ec4899;--amber:#f59e0b;--teal:#0d9488;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;min-height:100vh;}
+
+  /* Diagonal stripe bg */
+  body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:repeating-linear-gradient(135deg,transparent,transparent 40px,rgba(124,58,237,0.02) 40px,rgba(124,58,237,0.02) 80px);}
+
+  header{
+    position:sticky;top:0;z-index:100;
+    background:rgba(28,28,30,0.97);backdrop-filter:blur(16px);
+    padding:0 32px;height:64px;display:flex;align-items:center;justify-content:space-between;
+  }
+  .logo{font-family:'Unbounded',sans-serif;font-size:18px;color:#fff;font-weight:900;letter-spacing:-0.5px;}
+  .logo span{
+    background:linear-gradient(135deg,var(--purple),var(--pink));
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  }
+  .header-nav{display:flex;gap:24px;}
+  .nav-item{color:#888;font-size:13px;cursor:pointer;transition:color 0.2s;}
+  .nav-item:hover,.nav-item.active{color:#fff;}
+  .header-right{display:flex;align-items:center;gap:16px;}
+  .budget-pill{background:rgba(124,58,237,0.15);border:1px solid rgba(124,58,237,0.3);
+    color:#a78bfa;padding:6px 14px;border-radius:20px;font-size:12px;font-weight:500;}
+
+  main{max-width:1200px;margin:0 auto;padding:40px 24px;position:relative;z-index:1;}
+
+  /* Hero stat */
+  .hero{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;margin-bottom:40px;
+    background:var(--dark);border-radius:20px;overflow:hidden;}
+  .hero-stat{padding:32px;border-right:1px solid rgba(255,255,255,0.08);}
+  .hero-stat:last-child{border:none;}
+  .hero-label{font-size:11px;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:2px;margin-bottom:12px;}
+  .hero-value{font-family:'Unbounded',sans-serif;font-size:32px;color:#fff;font-weight:700;margin-bottom:6px;}
+  .hero-delta{font-size:13px;}
+  .pos{color:#34d399;}
+  .neg{color:#f87171;}
+  .neu{color:rgba(255,255,255,0.4);}
+
+  /* Upcoming / Portfolio grid */
+  .two-col{display:grid;grid-template-columns:1fr 340px;gap:24px;margin-bottom:24px;}
+
+  /* Concert cards */
+  .section-label{font-family:'Unbounded',sans-serif;font-size:10px;letter-spacing:3px;
+    text-transform:uppercase;color:var(--muted);margin-bottom:16px;}
+  .concert-list{display:flex;flex-direction:column;gap:12px;}
+  .concert-card{
+    background:#fff;border:1px solid var(--border);border-radius:16px;padding:16px 20px;
+    display:flex;align-items:center;gap:16px;cursor:pointer;
+    transition:all 0.2s cubic-bezier(.34,1.56,.64,1);
+    animation:slideIn 0.4s ease both;
+  }
+  @keyframes slideIn{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
+  .concert-card:hover{transform:translateX(4px);box-shadow:0 4px 20px rgba(0,0,0,0.08);}
+  .concert-card.sold{opacity:0.5;}
+  .date-block{
+    width:52px;height:52px;border-radius:12px;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;flex-shrink:0;
+  }
+  .date-day{font-family:'Unbounded',sans-serif;font-size:20px;font-weight:900;line-height:1;color:#fff;}
+  .date-mon{font-size:9px;color:rgba(255,255,255,0.7);text-transform:uppercase;letter-spacing:1px;margin-top:2px;}
+  .concert-info{flex:1;min-width:0;}
+  .concert-artist{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .concert-venue{font-size:12px;color:var(--muted);margin-top:2px;}
+  .concert-tags{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;}
+  .tag{font-size:10px;padding:2px 8px;border-radius:10px;font-weight:500;}
+  .tag-vip{background:rgba(124,58,237,0.1);color:var(--purple);}
+  .tag-floor{background:rgba(236,72,153,0.1);color:var(--pink);}
+  .tag-gen{background:rgba(229,229,234,1);color:var(--muted);}
+  .tag-sold{background:rgba(52,211,153,0.1);color:var(--teal);}
+  .concert-price{text-align:right;flex-shrink:0;}
+  .price-paid{font-family:'Unbounded',sans-serif;font-size:16px;font-weight:700;}
+  .price-market{font-size:11px;color:var(--muted);}
+  .price-pnl{font-size:12px;font-weight:600;margin-top:2px;}
+  .delete-x{background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;padding:0 4px;margin-left:8px;transition:color 0.2s;}
+  .delete-x:hover{color:#ef4444;}
+
+  /* Right panel */
+  .right-panel{display:flex;flex-direction:column;gap:16px;}
+  .panel{background:#fff;border:1px solid var(--border);border-radius:16px;padding:20px;}
+  .panel-title{font-family:'Unbounded',sans-serif;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:16px;}
+
+  /* Sparkline */
+  .spend-chart{display:flex;align-items:flex-end;gap:6px;height:70px;margin-top:8px;}
+  .spend-bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;}
+  .spend-bar{width:100%;border-radius:4px 4px 0 0;transition:height 0.5s cubic-bezier(.34,1.56,.64,1);}
+  .spend-label{font-size:9px;color:var(--muted);}
+
+  /* Category donut */
+  .cat-list{display:flex;flex-direction:column;gap:10px;}
+  .cat-row{display:flex;align-items:center;gap:10px;}
+  .cat-bar-track{flex:1;height:6px;background:var(--border);border-radius:3px;}
+  .cat-bar-fill{height:100%;border-radius:3px;transition:width 0.6s cubic-bezier(.34,1.56,.64,1);}
+  .cat-name{font-size:12px;min-width:60px;}
+  .cat-val{font-size:11px;color:var(--muted);min-width:40px;text-align:right;}
+
+  /* Add form */
+  .add-panel{background:var(--dark);border-radius:16px;padding:24px;margin-bottom:24px;}
+  .add-grid{display:grid;grid-template-columns:1fr 1fr 100px 100px 90px 90px auto;gap:10px;align-items:end;}
+  .add-panel .field label{color:rgba(255,255,255,0.4);font-size:10px;text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:6px;}
+  .add-panel .field input,.add-panel .field select{
+    width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);
+    color:#fff;padding:8px 12px;border-radius:8px;font-size:13px;font-family:'Inter',sans-serif;outline:none;
+  }
+  .add-panel .field input:focus,.add-panel .field select:focus{border-color:var(--purple);}
+  .add-panel .field select option{background:#1c1c1e;}
+  .btn-add{
+    background:linear-gradient(135deg,var(--purple),var(--pink));color:#fff;
+    border:none;padding:8px 18px;border-radius:8px;font-weight:600;font-size:13px;
+    cursor:pointer;transition:all 0.2s;white-space:nowrap;height:36px;
+  }
+  .btn-add:hover{opacity:0.85;transform:scale(1.03);}
+
+  /* Calendar strip */
+  .calendar-strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:24px;}
+  .cal-day{
+    min-width:54px;height:70px;border-radius:12px;border:2px solid var(--border);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    cursor:pointer;transition:all 0.2s;background:#fff;flex-shrink:0;
+  }
+  .cal-day.has-event{border-color:var(--purple);background:rgba(124,58,237,0.05);}
+  .cal-day.today{background:var(--dark);border-color:var(--dark);}
+  .cal-day.today .cal-d,.cal-day.today .cal-m{color:#fff;}
+  .cal-d{font-family:'Unbounded',sans-serif;font-size:18px;font-weight:700;color:var(--text);}
+  .cal-m{font-size:10px;color:var(--muted);text-transform:uppercase;}
+  .cal-dot{width:6px;height:6px;border-radius:50%;background:var(--purple);margin-top:3px;}
+
+  /* Empty */
+  .empty{text-align:center;padding:40px;color:var(--muted);}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Stage<span>Stock</span></div>
+  <div class="header-nav">
+    <span class="nav-item active">Portfolio</span>
+    <span class="nav-item">Analytics</span>
+    <span class="nav-item">Alerts</span>
+  </div>
+  <div class="header-right">
+    <div class="budget-pill">🎵 <span id="header-budget">$0 spent</span></div>
+  </div>
+</header>
+<main>
+  <div class="hero">
+    <div class="hero-stat">
+      <div class="hero-label">Total Invested</div>
+      <div class="hero-value" id="h-invested">$0</div>
+      <div class="hero-delta neu" id="h-tickets">0 tickets</div>
+    </div>
+    <div class="hero-stat">
+      <div class="hero-label">Unrealized P&L</div>
+      <div class="hero-value" id="h-pnl">$0</div>
+      <div class="hero-delta" id="h-pnl-pct">0%</div>
+    </div>
+    <div class="hero-stat">
+      <div class="hero-label">Upcoming Shows</div>
+      <div class="hero-value" id="h-upcoming">0</div>
+      <div class="hero-delta neu" id="h-next">No events</div>
+    </div>
+  </div>
+
+  <div class="add-panel">
+    <div style="font-family:'Unbounded',sans-serif;font-size:10px;letter-spacing:3px;color:rgba(255,255,255,0.3);text-transform:uppercase;margin-bottom:16px;">Track New Ticket</div>
+    <div class="add-grid">
+      <div class="field"><label>Artist</label><input type="text" id="inp-artist" placeholder="Taylor Swift"></div>
+      <div class="field"><label>Venue</label><input type="text" id="inp-venue" placeholder="MSG, New York"></div>
+      <div class="field"><label>Date</label><input type="date" id="inp-date"></div>
+      <div class="field"><label>Paid ($)</label><input type="number" id="inp-paid" placeholder="120"></div>
+      <div class="field"><label>Market ($)</label><input type="number" id="inp-market" placeholder="250"></div>
+      <div class="field"><label>Type</label>
+        <select id="inp-type">
+          <option value="vip">VIP</option><option value="floor" selected>Floor</option><option value="gen">General</option>
+        </select>
+      </div>
+      <button class="btn-add" onclick="addConcert()">+ ADD</button>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div>
+      <div class="section-label">Your Concert Portfolio</div>
+      <div class="concert-list" id="concert-list"></div>
+    </div>
+    <div class="right-panel">
+      <div class="panel">
+        <div class="panel-title">Monthly Spend</div>
+        <div class="spend-chart" id="spend-chart"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">By Ticket Type</div>
+        <div class="cat-list" id="cat-list"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Portfolio Tips</div>
+        <div id="tips" style="font-size:12px;color:var(--muted);line-height:1.7;"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const COLORS = ['#7c3aed','#ec4899','#f59e0b','#0d9488','#3b82f6','#ef4444'];
+const GRAD_COLORS = [
+  ['#7c3aed','#6d28d9'],['#ec4899','#db2777'],['#f59e0b','#d97706'],
+  ['#0d9488','#0f766e'],['#3b82f6','#2563eb'],['#ef4444','#dc2626']
+];
+
+let concerts = [
+  { id:1, artist:'Beyoncé', venue:'SoFi Stadium, LA', date:'2025-08-15', paid:350, market:420, type:'vip', sold:false },
+  { id:2, artist:'The Weeknd', venue:'Madison Square Garden', date:'2025-09-03', paid:180, market:155, type:'floor', sold:false },
+  { id:3, artist:'Billie Eilish', venue:'Barclays Center', date:'2025-07-20', paid:120, market:200, type:'floor', sold:true },
+  { id:4, artist:'Kendrick Lamar', venue:'Crypto.com Arena', date:'2025-10-11', paid:95, market:310, type:'gen', sold:false },
+  { id:5, artist:'Coldplay', venue:'Wembley Stadium, London', date:'2025-11-02', paid:85, market:140, type:'gen', sold:false },
+];
+
+const TYPE_META = { vip:{ label:'VIP', cls:'tag-vip' }, floor:{ label:'Floor', cls:'tag-floor' }, gen:{ label:'GA', cls:'tag-gen' } };
+
+function addConcert() {
+  const artist = document.getElementById('inp-artist').value.trim();
+  const venue = document.getElementById('inp-venue').value.trim();
+  const date = document.getElementById('inp-date').value;
+  const paid = parseFloat(document.getElementById('inp-paid').value);
+  const market = parseFloat(document.getElementById('inp-market').value);
+  const type = document.getElementById('inp-type').value;
+  if (!artist || !paid) return;
+  concerts.unshift({ id: Date.now(), artist, venue: venue||'TBD', date: date||'', paid, market: market||paid, type, sold:false });
+  ['inp-artist','inp-venue','inp-paid','inp-market'].forEach(id => document.getElementById(id).value='');
+  render();
+}
+
+function toggleSold(id) {
+  const c = concerts.find(c=>c.id===id);
+  if (c) { c.sold = !c.sold; render(); }
+}
+function deleteConcert(id) {
+  concerts = concerts.filter(c=>c.id!==id);
+  render();
+}
+
+function render() {
+  const totalPaid = concerts.reduce((s,c)=>s+c.paid,0);
+  const totalMarket = concerts.reduce((s,c)=>s+c.market,0);
+  const pnl = totalMarket - totalPaid;
+  const pnlPct = totalPaid ? (pnl/totalPaid*100) : 0;
+  const upcoming = concerts.filter(c=>!c.sold && c.date >= new Date().toISOString().slice(0,10)).length;
+  const sortedByDate = [...concerts].filter(c=>c.date).sort((a,b)=>a.date.localeCompare(b.date));
+  const nextShow = sortedByDate.find(c=>c.date >= new Date().toISOString().slice(0,10));
+
+  document.getElementById('h-invested').textContent = '$' + totalPaid.toLocaleString();
+  document.getElementById('h-tickets').textContent = concerts.length + ' ticket' + (concerts.length!==1?'s':'');
+  document.getElementById('h-pnl').textContent = (pnl>=0?'+':'') + '$' + Math.abs(pnl).toLocaleString();
+  document.getElementById('h-pnl').className = 'hero-value ' + (pnl>=0?'pos':'neg');
+  document.getElementById('h-pnl-pct').textContent = (pnl>=0?'▲':'▼') + ' ' + Math.abs(pnlPct).toFixed(1) + '% vs. paid';
+  document.getElementById('h-pnl-pct').className = 'hero-delta ' + (pnl>=0?'pos':'neg');
+  document.getElementById('h-upcoming').textContent = upcoming;
+  document.getElementById('h-next').textContent = nextShow ? 'Next: ' + nextShow.artist : 'No upcoming';
+  document.getElementById('header-budget').textContent = '$' + totalPaid.toFixed(0) + ' spent';
+
+  // Concert list
+  const list = document.getElementById('concert-list');
+  if (!concerts.length) {
+    list.innerHTML = `<div class="empty">🎟️<br><br>No tickets yet. Add your first concert above!</div>`;
+  } else {
+    list.innerHTML = concerts.map((c, i) => {
+      const pnl = c.market - c.paid;
+      const color = COLORS[i % COLORS.length];
+      const [c1,c2] = GRAD_COLORS[i % GRAD_COLORS.length];
+      const dateStr = c.date ? new Date(c.date+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}) : '—';
+      const [mon, day] = c.date ? [new Date(c.date+'T00:00:00').toLocaleDateString('en-US',{month:'short'}), new Date(c.date+'T00:00:00').getDate()] : ['—','—'];
+      return `<div class="concert-card ${c.sold?'sold':''}" style="animation-delay:${i*0.05}s">
+        <div class="date-block" style="background:linear-gradient(135deg,${c1},${c2})">
+          <div class="date-day">${day}</div>
+          <div class="date-mon">${mon}</div>
+        </div>
+        <div class="concert-info">
+          <div class="concert-artist">${c.artist}</div>
+          <div class="concert-venue">📍 ${c.venue}</div>
+          <div class="concert-tags">
+            <span class="tag ${TYPE_META[c.type].cls}">${TYPE_META[c.type].label}</span>
+            ${c.sold?'<span class="tag tag-sold">SOLD</span>':''}
+          </div>
+        </div>
+        <div class="concert-price">
+          <div class="price-paid">$${c.paid}</div>
+          <div class="price-market">Market: $${c.market}</div>
+          <div class="price-pnl" style="color:${pnl>=0?'var(--teal)':'var(--pink)'}">${pnl>=0?'+':''}\$${pnl}</div>
+        </div>
+        <button class="delete-x" onclick="toggleSold(${c.id})" title="${c.sold?'Unmark':'Mark as sold'}">
+          ${c.sold?'↩':'✓'}
+        </button>
+        <button class="delete-x" onclick="deleteConcert(${c.id})">×</button>
+      </div>`;
+    }).join('');
+  }
+
+  // Monthly spend
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const byMonth = Array(12).fill(0);
+  concerts.forEach(c => {
+    if (c.date) { const m = parseInt(c.date.slice(5,7))-1; byMonth[m] += c.paid; }
+  });
+  const maxM = Math.max(...byMonth, 1);
+  document.getElementById('spend-chart').innerHTML = months.map((m, i) => `
+    <div class="spend-bar-wrap">
+      <div class="spend-bar" style="height:${(byMonth[i]/maxM*55)+5}px;background:${byMonth[i]>0?'var(--purple)':'var(--border)'}"></div>
+      <div class="spend-label">${m.slice(0,1)}</div>
+    </div>`).join('');
+
+  // By type
+  const types = ['vip','floor','gen'];
+  const typeLabels = { vip:'VIP', floor:'Floor', gen:'General' };
+  const typeColors = { vip:'var(--purple)', floor:'var(--pink)', gen:'var(--amber)' };
+  const byType = {};
+  types.forEach(t => { byType[t] = concerts.filter(c=>c.type===t).reduce((s,c)=>s+c.paid,0); });
+  const maxT = Math.max(...Object.values(byType), 1);
+  document.getElementById('cat-list').innerHTML = types.map(t => `
+    <div class="cat-row">
+      <div class="cat-name">${typeLabels[t]}</div>
+      <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${(byType[t]/maxT*100)}%;background:${typeColors[t]}"></div></div>
+      <div class="cat-val">$${byType[t]}</div>
+    </div>`).join('');
+
+  // Tips
+  const tips = [];
+  if (pnl > 0) tips.push(`✅ Your portfolio is up <strong>$${pnl}</strong> — consider locking in gains on high-value tickets.`);
+  if (pnl < 0) tips.push(`⚠️ Down <strong>$${Math.abs(pnl)}</strong> — market prices have dipped below face value.`);
+  const vipSpend = byType.vip;
+  if (vipSpend > totalPaid * 0.5) tips.push(`💎 ${Math.round(vipSpend/totalPaid*100)}% of budget in VIP — diversify with floor/GA tickets.`);
+  if (concerts.length > 3) tips.push(`🎯 You have ${concerts.length} shows tracked. Set price alerts for upcoming events.`);
+  if (!tips.length) tips.push('🎟️ Add your first tickets to see personalized portfolio insights!');
+  document.getElementById('tips').innerHTML = tips.join('<br><br>');
+}
+
+// Set default date to today
+document.getElementById('inp-date').value = new Date().toISOString().slice(0,10);
+render();
+</script>
+</body>
+</html>
